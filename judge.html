@@ -277,6 +277,13 @@ function render() {
       Для вашего снаряда оценок нет — список появится сам, когда организатор включит ваш поток.</div>`;
     return;
   }
+  if (stream.format === "teams") {
+    renderedSig = "";
+    $("app").innerHTML = `<div class="app-card"><h1>${A.esc(A.APPARATUS[me.app].full)}</h1></div>
+      <div class="status">Поток <b>«${A.esc(current.title)}»</b> судят на бумаге: оценки вписывает секретариат.
+      Здесь ничего выставлять не нужно.</div>`;
+    return;
+  }
   const groups = A.groupsAt(stream, info.rotation);
   const mine = groups[me.app] || [];
   const order = A.ORDER[me.gender];

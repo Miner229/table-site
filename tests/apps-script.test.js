@@ -650,3 +650,19 @@ test("markOldZerosAsDns can run again: cells already shown as «н/я» get the 
   assert.equal(formats["Пятница 1|3,6"], ctx.DNS_FORMAT);
   assert.equal(tabs["Пятница 1"][2][5], "0");
 });
+
+// ---------- team stream: the deployed script must leave the hand-typed tab alone ----------
+test("team tab at «Начало»: nothing is cleared or broken (no apparatus columns)", () => {
+  const s = setup();
+  s.tabs["Настройки"] = [["Поток", "Лист", "Пол", "Ротация", "Режим", "Время ротаций", "На экране", "Начало"],
+    ["Вс 1 команды", "Команды", "М", "1", "авто", "", "", "29.11.2026 7:30"]];
+  s.tabs["Команды"] = [["Команда", "№", "ФИО", "Оценка", "Место", "", "Снаряд"],
+    ["Команда 1", "1", "Иванов Иван", "9,5", "1", "", "Вольные"]];
+  const before = JSON.stringify(s.tabs["Команды"]);
+  s.ctx.now_ = () => Date.UTC(2026, 10, 29, 2, 31);   // 07:31 in Aktobe
+  const r = s.get({ action: "state", tab: "Команды" });
+  assert.equal(r.ok, true);
+  assert.equal(JSON.stringify(s.tabs["Команды"]), before);
+  assert.equal(s.calls.write, 0);
+  assert.equal(r.values[1][2], "Иванов Иван");
+});

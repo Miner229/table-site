@@ -249,9 +249,40 @@ function scheduleCheck(settings, now) {
   return { rows, notes, status: pick.status };
 }
 
+/* ---------- team stream ---------- */
+// Six teams of five lines, typed by hand in the sheet from the judges' papers (no start list).
+// Header: «Команда · № · ФИО · Оценка · Место» and «Снаряд». Lines 1–5 under the header are the
+// first team, 6–10 the second, and so on. The first «Команда» text of a block is the team's name,
+// the first «Снаряд» text is the apparatus title on the board. Returns null for an ordinary tab.
+const TEAM_COUNT = 6, TEAM_ROWS = 5;
+function parseTeams(values, gender) {
+  const hi = values.findIndex(r => {
+    const h = r.map(norm);
+    return [/^команда/, /^фио/, /^оценк/, /^снаряд/].every(re => h.some(c => re.test(c)));
+  });
+  if (hi < 0) return null;
+  const h = values[hi].map(norm);
+  const col = re => h.findIndex(c => re.test(c));
+  const c = { team: col(/^команда/), name: col(/^фио/), score: col(/^оценк/), place: col(/^место/), app: col(/^снаряд/) };
+  const body = values.slice(hi + 1);
+  const cell = (r, k) => (r && c[k] >= 0 ? String(r[c[k]] == null ? "" : r[c[k]]).trim() : "");
+  const teams = [];
+  for (let t = 0; t < TEAM_COUNT; t++) {
+    const block = Array.from({ length: TEAM_ROWS }, (_, i) => body[t * TEAM_ROWS + i]);
+    teams.push({
+      name: block.map(r => cell(r, "team")).find(Boolean) || "Команда " + (t + 1),
+      rows: block.map(r => ({ name: cell(r, "name"), score: cell(r, "score"), place: cell(r, "place") })),
+    });
+  }
+  return { format: "teams", gender, gymnasts: [], appCols: {}, apps: [],
+    apparatus: body.map(r => cell(r, "app")).find(Boolean) || "", teams };
+}
+
 /* ---------- stream tab ---------- */
 function parseStream(values, gender, rowBase) {
   // rowBase: sheet row number of values[0] (1 for Apps Script data), or null if unknown (gviz)
+  const team = parseTeams(values, gender);
+  if (team) return team;
   const hi = values.findIndex(r => r.some(c => norm(c) === "фио" || /^фио\b/.test(norm(c))));
   if (hi < 0) throw new Error("Не найдена строка заголовков с колонкой «ФИО»");
   const h = values[hi];
@@ -373,6 +404,7 @@ function groupsAt(stream, r) {
 // Problems that would make a gymnast or an apparatus silently disappear from the screens
 function streamWarnings(stream) {
   const w = [];
+  if (stream.format === "teams") return w;
   const missing = ORDER[stream.gender].filter(a => !stream.apps.includes(a));
   if (missing.length) w.push("Нет колонки: " + missing.map(a => APPARATUS[a].short).join(", "));
   const placed = stream.gymnasts.filter(g => g.start).length;

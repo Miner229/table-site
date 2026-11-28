@@ -427,3 +427,35 @@ test("0 is a score shown as «0»; «н/я» is only the mark «н/я» (28.11)"
     ["Фамилия3", "scored", 1], ["Фамилия1", "scored", 2], ["Фамилия2", "dns", undefined],
   ]);
 });
+
+// ---------- team stream («Воскресенье 1»): six teams × five lines typed by hand ----------
+const teamRows = () => {
+  const v = [["Команда", "№", "ФИО", "Оценка", "Место", "", "Снаряд"]];
+  for (let i = 0; i < 30; i++) v.push([i % 5 ? "" : "Команда " + (i / 5 + 1), String((i % 5) + 1), "", "", "", "", i ? "" : "Вольные упражнения"]);
+  return v;
+};
+test("team tab: six teams of five, names and apparatus from the sheet", () => {
+  const v = teamRows();
+  v[6][0] = "Тигры"; v[6][2] = "Иванов Иван"; v[6][3] = "9,650"; v[6][4] = "1";
+  const s = A.parseStream(v, "M", null);
+  assert.equal(s.format, "teams");
+  assert.equal(s.apparatus, "Вольные упражнения");
+  assert.equal(s.teams.length, 6);
+  assert.ok(s.teams.every(t => t.rows.length === 5));
+  assert.equal(s.teams[1].name, "Тигры");
+  assert.deepEqual({ ...s.teams[1].rows[0] }, { name: "Иванов Иван", score: "9,650", place: "1" });
+  assert.equal(s.teams[5].name, "Команда 6");
+});
+test("team tab: empty or short sheet still gives six empty teams, no warnings, no rotation crash", () => {
+  const s = A.parseStream(teamRows().slice(0, 3), "M", null);
+  assert.equal(s.teams.length, 6);
+  assert.equal(s.teams[3].name, "Команда 4");
+  assert.equal(A.streamWarnings(s).length, 0);
+  assert.equal(A.currentRotation(s, { mode: "auto", rotation: 1, times: [] }).rotation, 1);
+  assert.equal(Object.keys(A.rotationProgress(s, 1)).length, 0);
+});
+test("an ordinary tab is never read as a team tab", () => {
+  const s = A.parseStream([["№", "ФИО", "Год", "Команда", "Вольные"], ["1", "Иванов Иван", "2017", "ArtVin", ""]], "M", null);
+  assert.equal(s.format, undefined);
+  assert.equal(s.gymnasts.length, 1);
+});
