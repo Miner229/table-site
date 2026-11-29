@@ -249,33 +249,49 @@ function scheduleCheck(settings, now) {
   return { rows, notes, status: pick.status };
 }
 
-/* ---------- team stream ---------- */
-// Six teams of five lines, typed by hand in the sheet from the judges' papers (no start list).
-// Header: «Команда · № · ФИО · Оценка · Место» and «Снаряд». Lines 1–5 under the header are the
-// first team, 6–10 the second, and so on. The first «Команда» text of a block is the team's name,
-// the first «Снаряд» text is the apparatus title on the board. Returns null for an ordinary tab.
-const TEAM_COUNT = 6, TEAM_ROWS = 5;
+/* ---------- hand-typed stream («Воскресенье 1») ---------- */
+// No start list: the operator types what the board shows, rotation by rotation, from the judges' papers.
+// Header row: «Команда/Снаряд · № · ФИО · Оценка · Место · … · Ротация» (the last one may still be
+// called «Снаряд»). Under the header, a text in the first column starts the list of that apparatus
+// («Прыжок», «Брусья»); the rows below it, down to the next such text, are its gymnasts.
+// Rows without ФИО are skipped (an emptied row, or a score left behind without a name), so a list
+// can be any length and a cleared list shows nothing. The rotation number is the number in the
+// «Ротация» column (the operator changes it by hand). Returns null for an ordinary tab.
 function parseTeams(values, gender) {
   const hi = values.findIndex(r => {
     const h = r.map(norm);
-    return [/^команда/, /^фио/, /^оценк/, /^снаряд/].every(re => h.some(c => re.test(c)));
+    return [/^фио/, /^оценк/, /^(команд|снаряд|ротац)/].every(re => h.some(c => re.test(c)));
   });
   if (hi < 0) return null;
   const h = values[hi].map(norm);
   const col = re => h.findIndex(c => re.test(c));
-  const c = { team: col(/^команда/), name: col(/^фио/), score: col(/^оценк/), place: col(/^место/), app: col(/^снаряд/) };
+  const c = { block: col(/^(команд|снаряд)/), name: col(/^фио/), score: col(/^оценк/), place: col(/^место/) };
+  // the rotation: a «Ротация» column, or else another «Снаряд» column (the one on the right)
+  let rc = col(/^ротац/);
+  if (rc < 0) rc = h.findIndex((x, i) => i !== c.block && /^снаряд/.test(x));
   const body = values.slice(hi + 1);
-  const cell = (r, k) => (r && c[k] >= 0 ? String(r[c[k]] == null ? "" : r[c[k]]).trim() : "");
-  const teams = [];
-  for (let t = 0; t < TEAM_COUNT; t++) {
-    const block = Array.from({ length: TEAM_ROWS }, (_, i) => body[t * TEAM_ROWS + i]);
-    teams.push({
-      name: block.map(r => cell(r, "team")).find(Boolean) || "Команда " + (t + 1),
-      rows: block.map(r => ({ name: cell(r, "name"), score: cell(r, "score"), place: cell(r, "place") })),
-    });
+  const cell = (r, k) => (r && k >= 0 ? String(r[k] == null ? "" : r[k]).trim() : "");
+  let rotation = null;
+  if (rc >= 0) for (const r of body) {
+    const m = cell(r, rc).match(/\d+/);
+    if (m) { rotation = +m[0]; break; }
+    if (cell(r, rc)) break;              // the first filled cell is the rotation; a word there means no number
   }
-  return { format: "teams", gender, gymnasts: [], appCols: {}, apps: [],
-    apparatus: body.map(r => cell(r, "app")).find(Boolean) || "", teams };
+  const blocks = [];
+  let cur = null;
+  body.forEach(r => {
+    const title = c.block >= 0 && c.block !== rc ? cell(r, c.block) : "";
+    if (title) { cur = { name: title, rows: [] }; blocks.push(cur); }
+    const name = cell(r, c.name);
+    if (!name) return;
+    if (!cur) { cur = { name: "", rows: [] }; blocks.push(cur); }
+    cur.rows.push({ name, score: cell(r, c.score), place: cell(r, c.place) });
+  });
+  // a heading with no gymnasts is shown only if it is an apparatus name (an old team name left in the
+  // first column is not); a list with gymnasts is always shown
+  const isApp = t => apparatusFromText(t, "M") || apparatusFromText(t, "F");
+  const teams = blocks.filter(b => b.rows.length || isApp(b.name));
+  return { format: "teams", gender, gymnasts: [], appCols: {}, apps: [], rotation, teams };
 }
 
 /* ---------- stream tab ---------- */

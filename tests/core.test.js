@@ -428,33 +428,77 @@ test("0 is a score shown as «0»; «н/я» is only the mark «н/я» (28.11)"
   ]);
 });
 
-// ---------- team stream («Воскресенье 1»): six teams × five lines typed by hand ----------
-const teamRows = () => {
-  const v = [["Команда", "№", "ФИО", "Оценка", "Место", "", "Снаряд"]];
-  for (let i = 0; i < 30; i++) v.push([i % 5 ? "" : "Команда " + (i / 5 + 1), String((i % 5) + 1), "", "", "", "", i ? "" : "Вольные упражнения"]);
+// ---------- hand-typed stream («Воскресенье 1»): rotation number and apparatus lists typed by the operator ----------
+// The sheet as it was set up on 28.11: «Команда | № | ФИО | Оценка | Место | (пусто) | Снаряд», 30 lines
+const handTab = () => {
+  const v = [["Команда", "№", "ФИО", "Оценка", "Место", "", "Ротация"]];
+  for (let i = 0; i < 30; i++) v.push(["", String((i % 5) + 1), "", "", "", "", ""]);
   return v;
 };
-test("team tab: six teams of five, names and apparatus from the sheet", () => {
-  const v = teamRows();
-  v[6][0] = "Тигры"; v[6][2] = "Иванов Иван"; v[6][3] = "9,650"; v[6][4] = "1";
+const fill = (v, at, app, people) => {   // at: sheet row of the first gymnast (2 = first line)
+  v[at - 1][0] = app;
+  people.forEach((p, i) => { v[at - 1 + i][2] = p[0]; v[at - 1 + i][3] = p[1] || ""; v[at - 1 + i][4] = p[2] || ""; });
+};
+const show = s => s.teams.map(t => t.name + ": " + t.rows.map(r => [r.name, r.score, r.place].filter(Boolean).join(" ")).join(", "));
+const FIVE = [["Иванов Иван", "9,650", "1"], ["Петров Пётр", "9,1", "2"], ["Сидоров Сидор", "8,9"], ["Козлов Илья"], ["Орлов Олег"]];
+
+test("hand-typed tab: «Ротация 1» from the sheet, one list per apparatus, only typed gymnasts", () => {
+  const v = handTab();
+  v[1][6] = "1";
+  fill(v, 2, "Прыжок", FIVE);
+  fill(v, 7, "Брусья", FIVE.slice(0, 4).map(p => [p[0].replace("ов ", "ин ")]));
   const s = A.parseStream(v, "M", null);
   assert.equal(s.format, "teams");
-  assert.equal(s.apparatus, "Вольные упражнения");
-  assert.equal(s.teams.length, 6);
-  assert.ok(s.teams.every(t => t.rows.length === 5));
-  assert.equal(s.teams[1].name, "Тигры");
-  assert.deepEqual({ ...s.teams[1].rows[0] }, { name: "Иванов Иван", score: "9,650", place: "1" });
-  assert.equal(s.teams[5].name, "Команда 6");
-});
-test("team tab: empty or short sheet still gives six empty teams, no warnings, no rotation crash", () => {
-  const s = A.parseStream(teamRows().slice(0, 3), "M", null);
-  assert.equal(s.teams.length, 6);
-  assert.equal(s.teams[3].name, "Команда 4");
+  assert.equal(s.rotation, 1);
+  deq(s.teams.map(t => [t.name, t.rows.length]), [["Прыжок", 5], ["Брусья", 4]]);
+  deq({ ...s.teams[0].rows[0] }, { name: "Иванов Иван", score: "9,650", place: "1" });
   assert.equal(A.streamWarnings(s).length, 0);
-  assert.equal(A.currentRotation(s, { mode: "auto", rotation: 1, times: [] }).rotation, 1);
-  assert.equal(Object.keys(A.rotationProgress(s, 1)).length, 0);
 });
-test("an ordinary tab is never read as a team tab", () => {
+
+test("rotation 1 → 2: five on vault become three; nothing from rotation 1 stays", () => {
+  const v = handTab();
+  v[1][6] = "1";
+  fill(v, 2, "Прыжок", FIVE);
+  fill(v, 7, "Брусья", FIVE);
+  assert.equal(A.parseStream(v, "M", null).teams[0].rows.length, 5);
+  // the operator clears names and scores of both lists, types rotation 2 and the new lists
+  for (let r = 1; r <= 30; r++) { v[r][2] = ""; v[r][3] = ""; v[r][4] = ""; }
+  v[1][6] = "2";
+  fill(v, 2, "Прыжок", [["Новиков Ян", "9,2"], ["Белов Лев"], ["Зайцев Ким"]]);
+  const s = A.parseStream(v, "M", null);
+  assert.equal(s.rotation, 2);
+  deq(show(s), ["Прыжок: Новиков Ян 9,2, Белов Лев, Зайцев Ким", "Брусья: "]);   // Брусья: cleared, nothing under it
+  assert.equal(s.teams[0].rows.length, 3);
+});
+
+test("a score left without a name is not shown; an old team name with no gymnasts is not a list", () => {
+  const v = handTab();
+  v[1][6] = "Ротация 3";
+  fill(v, 2, "Опорный прыжок", [["Иванов Иван", "9"]]);
+  v[3][3] = "8,7"; v[3][4] = "2";                       // digits from the last rotation, name already cleared
+  v[11][0] = "Тигры";                                    // a team name from yesterday, nobody under it
+  v[16][0] = "Бревно";                                   // an apparatus with an empty list: heading only
+  const s = A.parseStream(v, "F", null);
+  assert.equal(s.rotation, 3);
+  deq(show(s), ["Опорный прыжок: Иванов Иван 9", "Бревно: "]);
+});
+
+test("the sheet from 28.11 («Снаряд» on the right, no number yet) still opens; any list length", () => {
+  const v = handTab(); v[0][6] = "Снаряд"; v[1][6] = "Кольца";
+  fill(v, 2, "Кольца", Array.from({ length: 8 }, (_, i) => ["Гимнаст " + (i + 1) + " Имя"]));
+  let s = A.parseStream(v, "M", null);
+  assert.equal(s.rotation, null);
+  assert.equal(s.teams[0].rows.length, 8);
+  v[1][6] = "4";                                          // the operator types the number in that cell
+  s = A.parseStream(v, "M", null);
+  assert.equal(s.rotation, 4);
+  // an empty tab: no lists, no crash
+  s = A.parseStream(handTab().slice(0, 3), "M", null);
+  deq(s.teams, []);
+  assert.equal(A.currentRotation(s, { mode: "auto", rotation: 1, times: [] }).rotation, 1);
+});
+
+test("an ordinary tab is never read as a hand-typed tab", () => {
   const s = A.parseStream([["№", "ФИО", "Год", "Команда", "Вольные"], ["1", "Иванов Иван", "2017", "ArtVin", ""]], "M", null);
   assert.equal(s.format, undefined);
   assert.equal(s.gymnasts.length, 1);
