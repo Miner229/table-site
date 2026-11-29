@@ -327,16 +327,16 @@ body.teams .table {
   gap: 1em 1.2em; font-size: min(1.5vw, 2.7vh);
 }
 .team { display: flex; flex-direction: column; min-height: 0; border: 1px solid rgba(242,189,87,.35); border-radius: 10px; overflow: hidden; }
-.team h3 { margin: 0; padding: .25em .6em; text-align: center; font-size: 1.1em; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
-.trow { flex: 0 0 auto; min-height: 2.1em; display: grid; grid-template-columns: minmax(0, 1fr) 3.9em 2.4em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
+.team h3 { margin: 0; padding: .12em .6em; text-align: center; font-size: .85em; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
+.trow { flex: 0 0 auto; min-height: 1.45em; display: grid; grid-template-columns: minmax(0, 1fr) 3.7em 2.1em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
 .trow > span { display: flex; align-items: center; justify-content: center; min-width: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .trow .name { justify-content: flex-start; padding: 0 .35em 0 .6em; overflow: hidden; }
-.trow .name > span { font-size: .9em; line-height: 1.1; overflow-wrap: anywhere; }   /* a long name takes two lines, never «…» */
+.trow .name > span { font-size: 1em; line-height: 1.1; overflow-wrap: anywhere; }   /* a long name takes two lines, never «…» */
 .trow .name b, .trow .name i { font-style: normal; font-weight: 800; }
-.trow.thd .name > span { font-size: .5em; }
+.trow.thd .name > span { font-size: 1em; }
 .trow .score, .trow .pl { border-left: 1px solid rgba(255,255,255,.12); }
 .trow.thd { flex: 0 0 auto; color: var(--gold-2); }
-.trow.thd > span { font-size: .5em; letter-spacing: .04em; text-transform: uppercase; padding-top: .6em; padding-bottom: .6em; }
+.trow.thd > span { font-size: .4em; letter-spacing: .04em; text-transform: uppercase; padding-top: .35em; padding-bottom: .35em; }
 .trow.p1 .name, .trow.p1 .pl { background: #f5c766; color: #1a1205; }   /* the score cell stays plain */
 body.light .team { border-color: #ddd2bb; }
 body.light .trow { background: #fff; color: #111; border-top-color: #e6dfcf; }
@@ -849,15 +849,13 @@ function render(advanced) {
 // with only the gymnasts typed for it now. Built from scratch on every refresh: nothing from the
 // previous rotation can stay on the screen.
 function renderTeams() {
-  const num = raw => { const n = A.parseScore(raw); return n != null ? A.fmtScore(n) : A.esc(raw); };
+  const num = raw => A.esc(raw);   // the score exactly as typed in the sheet
   $("rotInfo").textContent = pick && pick.status === "upcoming" ? A.startsLabel(current, Date.now()) : "";
   $("appsNav").innerHTML = "";
   $("appTitle").textContent = stream.rotation != null ? "Ротация " + stream.rotation : "Ротация";
   $("pageInfo").textContent = "";
   const blocks = stream.teams, n = blocks.length;
-  const cols = n <= 3 ? Math.max(1, n) : n === 4 ? 2 : 3;
   const t = $("table");
-  t.style.setProperty("--cols", cols);
   t.innerHTML = n ? blocks.map(b => `<section class="team"><h3>${A.esc(b.name || "—")}</h3>` +
     `<div class="trow thd"><span class="name">ФИО</span><span>Оценка</span><span>Место</span></div>` +
     (b.rows.length ? b.rows.map(r => `<div class="trow${r.place === "1" ? " p1" : ""}">` +
@@ -866,25 +864,31 @@ function renderTeams() {
       : blankRows(b)) +
     `</section>`).join("")
     : `<div class="empty-msg"><b>Списки ещё не внесены</b></div>`;
-  fitTeams(blocks, cols);
+  fitTeams(blocks);
   lastKey = current.tab + "|teams";
 }
 // an apparatus with no gymnasts yet: empty lines, nothing in them (as many as its lines in the sheet, 1–5)
 const blankLines = b => Math.max(1, Math.min(5, b.lines || 5));
 const blankRows = b => Array.from({ length: blankLines(b) },
   () => `<div class="trow blank"><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`).join("");
-// Font size so that the tallest line of tables fits the screen (fewer gymnasts → bigger letters)
-function fitTeams(blocks, cols) {
+// The biggest font at which all tables fit the screen, at most the size used in the other streams
+// (state.fs, 42 px by default). Six apparatus: 3×2 or 2×3, whichever gives bigger letters.
+function fitTeams(blocks) {
   const t = $("table");
   if (isPhone() || !blocks.length) { t.style.fontSize = ""; return; }
-  let lines = 0;
-  for (let i = 0; i < blocks.length; i += cols)
-    lines += 2.6 + Math.max(...blocks.slice(i, i + cols).map(b => b.rows.length || blankLines(b))) * 2.1 + 1;   // h3 + head + rows + gap
-  const h = t.clientHeight || (innerHeight * 0.75), w = t.clientWidth || innerWidth;
-  let fs = Math.max(12, Math.floor(Math.min(h / lines, w / cols / 21, innerHeight * 0.055)));
-  t.style.fontSize = fs + "px";
-  // the estimate is rough: shrink until the tables really fit
-  for (let i = 0; i < 30 && fs > 12 && t.scrollHeight > t.clientHeight + 1; i++) t.style.fontSize = (fs = Math.floor(fs * 0.95)) + "px";
+  const n = blocks.length;
+  const layouts = n <= 3 ? [n] : n === 4 ? [2] : [3, 2];
+  const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1;
+  let best = null;
+  for (const cols of layouts) {
+    t.style.setProperty("--cols", cols);
+    let fs = Math.max(14, state.fs || 42);
+    t.style.fontSize = fs + "px";
+    while (fs > 12 && !fits()) t.style.fontSize = (fs -= 1) + "px";
+    if (!best || fs > best.fs) best = { cols, fs };
+  }
+  t.style.setProperty("--cols", best.cols);
+  t.style.fontSize = best.fs + "px";
 }
 
 // Big "РОТАЦИЯ N" screen when the groups move to the next apparatus
