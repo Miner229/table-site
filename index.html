@@ -328,16 +328,16 @@ body.teams .table {
 }
 .team { display: flex; flex-direction: column; min-height: 0; border: 1px solid rgba(242,189,87,.35); border-radius: 10px; overflow: hidden; }
 .team h3 { margin: 0; padding: .25em .6em; text-align: center; font-size: 1.1em; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
-.trow { flex: 0 0 auto; min-height: 2.1em; display: grid; grid-template-columns: 1.8em minmax(0, 1fr) 3.9em 2.4em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
+.trow { flex: 0 0 auto; min-height: 2.1em; display: grid; grid-template-columns: minmax(0, 1fr) 3.9em 2.4em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
 .trow > span { display: flex; align-items: center; justify-content: center; min-width: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
-.trow .name { justify-content: flex-start; padding: 0 .35em; overflow: hidden; }
+.trow .name { justify-content: flex-start; padding: 0 .35em 0 .6em; overflow: hidden; }
 .trow .name > span { font-size: .9em; line-height: 1.1; overflow-wrap: anywhere; }   /* a long name takes two lines, never «…» */
 .trow .name b, .trow .name i { font-style: normal; font-weight: 800; }
 .trow.thd .name > span { font-size: .5em; }
 .trow .score, .trow .pl { border-left: 1px solid rgba(255,255,255,.12); }
 .trow.thd { flex: 0 0 auto; color: var(--gold-2); }
 .trow.thd > span { font-size: .5em; letter-spacing: .04em; text-transform: uppercase; padding-top: .6em; padding-bottom: .6em; }
-.trow.p1 .n, .trow.p1 .name, .trow.p1 .pl { background: #f5c766; color: #1a1205; }   /* the score cell stays plain */
+.trow.p1 .name, .trow.p1 .pl { background: #f5c766; color: #1a1205; }   /* the score cell stays plain */
 body.light .team { border-color: #ddd2bb; }
 body.light .trow { background: #fff; color: #111; border-top-color: #e6dfcf; }
 body.light .trow .score, body.light .trow .pl { border-left-color: #e6dfcf; }
@@ -859,8 +859,8 @@ function renderTeams() {
   const t = $("table");
   t.style.setProperty("--cols", cols);
   t.innerHTML = n ? blocks.map(b => `<section class="team"><h3>${A.esc(b.name || "—")}</h3>` +
-    `<div class="trow thd"><span>№</span><span class="name">ФИО</span><span>Оценка</span><span>Место</span></div>` +
-    (b.rows.length ? b.rows.map((r, i) => `<div class="trow${r.place === "1" ? " p1" : ""}"><span class="n">${i + 1}</span>` +
+    `<div class="trow thd"><span class="name">ФИО</span><span>Оценка</span><span>Место</span></div>` +
+    (b.rows.length ? b.rows.map(r => `<div class="trow${r.place === "1" ? " p1" : ""}">` +
       `<span class="name"><span>${fmtName(r.name)}</span></span>` +
       `<span class="score">${num(r.score)}</span><span class="pl">${A.esc(r.place)}</span></div>`).join("")
       : blankRows(b)) +
@@ -872,7 +872,7 @@ function renderTeams() {
 // an apparatus with no gymnasts yet: empty lines, nothing in them (as many as its lines in the sheet, 1–5)
 const blankLines = b => Math.max(1, Math.min(5, b.lines || 5));
 const blankRows = b => Array.from({ length: blankLines(b) },
-  () => `<div class="trow blank"><span class="n"></span><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`).join("");
+  () => `<div class="trow blank"><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`).join("");
 // Font size so that the tallest line of tables fits the screen (fewer gymnasts → bigger letters)
 function fitTeams(blocks, cols) {
   const t = $("table");
