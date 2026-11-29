@@ -254,8 +254,9 @@ function scheduleCheck(settings, now) {
 // Header row: «Команда/Снаряд · № · ФИО · Оценка · Место · … · Ротация» (the last one may still be
 // called «Снаряд»). Under the header, a text in the first column starts the list of that apparatus
 // («Прыжок», «Брусья»); the rows below it, down to the next such text, are its gymnasts.
-// Rows without ФИО are skipped (an emptied row, or a score left behind without a name), so a list
-// can be any length and a cleared list shows nothing. The rotation number is the number in the
+// Every line of a list is kept, so the board always shows all of them; a line without ФИО is an empty
+// line (a score left behind without a name is not shown), and a cleared list is only empty lines
+// (trailing empty lines past the fifth are dropped). The rotation number is the number in the
 // «Ротация» column (the operator changes it by hand). Returns null for an ordinary tab.
 function parseTeams(values, gender) {
   const hi = values.findIndex(r => {
@@ -284,14 +285,19 @@ function parseTeams(values, gender) {
     if (title) { cur = { name: title, rows: [], lines: 0 }; blocks.push(cur); }
     if (cur) cur.lines++;                // sheet lines of this list (an empty list is drawn with as many blank lines, up to 5)
     const name = cell(r, c.name);
-    if (!name) return;
-    if (!cur) { cur = { name: "", rows: [], lines: 1 }; blocks.push(cur); }
-    cur.rows.push({ name, score: cell(r, c.score), place: cell(r, c.place) });
+    if (!cur) {
+      if (!name) return;
+      cur = { name: "", rows: [], lines: 1 }; blocks.push(cur);
+    }
+    // every line of the list is kept (the board shows empty lines too); a line without ФИО is empty —
+    // a score or place left there without a name is not shown
+    cur.rows.push(name ? { name, score: cell(r, c.score), place: cell(r, c.place) } : { name: "", score: "", place: "" });
   });
+  blocks.forEach(b => { while (b.rows.length > 5 && !b.rows[b.rows.length - 1].name) b.rows.pop(); });
   // a heading with no gymnasts is shown only if it is an apparatus name (an old team name left in the
   // first column is not); a list with gymnasts is always shown
   const isApp = t => apparatusFromText(t, "M") || apparatusFromText(t, "F");
-  const teams = blocks.filter(b => b.rows.length || isApp(b.name));
+  const teams = blocks.filter(b => b.rows.some(r => r.name) || isApp(b.name));
   return { format: "teams", gender, gymnasts: [], appCols: {}, apps: [], rotation, teams };
 }
 

@@ -439,7 +439,8 @@ const fill = (v, at, app, people) => {   // at: sheet row of the first gymnast (
   v[at - 1][0] = app;
   people.forEach((p, i) => { v[at - 1 + i][2] = p[0]; v[at - 1 + i][3] = p[1] || ""; v[at - 1 + i][4] = p[2] || ""; });
 };
-const show = s => s.teams.map(t => t.name + ": " + t.rows.map(r => [r.name, r.score, r.place].filter(Boolean).join(" ")).join(", "));
+const show = s => s.teams.map(t => t.name + ": " + t.rows.filter(r => r.name).map(r => [r.name, r.score, r.place].filter(Boolean).join(" ")).join(", "));
+const named = t => t.rows.filter(r => r.name).length;
 const FIVE = [["Иванов Иван", "9,650", "1"], ["Петров Пётр", "9,1", "2"], ["Сидоров Сидор", "8,9"], ["Козлов Илья"], ["Орлов Олег"]];
 
 test("hand-typed tab: «Ротация 1» from the sheet, one list per apparatus, only typed gymnasts", () => {
@@ -450,7 +451,7 @@ test("hand-typed tab: «Ротация 1» from the sheet, one list per apparatu
   const s = A.parseStream(v, "M", null);
   assert.equal(s.format, "teams");
   assert.equal(s.rotation, 1);
-  deq(s.teams.map(t => [t.name, t.rows.length]), [["Прыжок", 5], ["Брусья", 4]]);
+  deq(s.teams.map(t => [t.name, named(t), t.rows.length]), [["Прыжок", 5, 5], ["Брусья", 4, 5]]);
   deq({ ...s.teams[0].rows[0] }, { name: "Иванов Иван", score: "9,650", place: "1" });
   assert.equal(A.streamWarnings(s).length, 0);
 });
@@ -460,7 +461,7 @@ test("rotation 1 → 2: five on vault become three; nothing from rotation 1 stay
   v[1][6] = "1";
   fill(v, 2, "Прыжок", FIVE);
   fill(v, 7, "Брусья", FIVE);
-  assert.equal(A.parseStream(v, "M", null).teams[0].rows.length, 5);
+  assert.equal(named(A.parseStream(v, "M", null).teams[0]), 5);
   // the operator clears names and scores of both lists, types rotation 2 and the new lists
   for (let r = 1; r <= 30; r++) { v[r][2] = ""; v[r][3] = ""; v[r][4] = ""; }
   v[1][6] = "2";
@@ -468,8 +469,11 @@ test("rotation 1 → 2: five on vault become three; nothing from rotation 1 stay
   const s = A.parseStream(v, "M", null);
   assert.equal(s.rotation, 2);
   deq(show(s), ["Прыжок: Новиков Ян 9,2, Белов Лев, Зайцев Ким", "Брусья: "]);   // Брусья: cleared, nothing under it
-  assert.equal(s.teams[0].rows.length, 3);
-  assert.equal(s.teams[1].lines, 25);                    // empty Брусья: drawn as blank lines (the board caps at 5)
+  assert.equal(named(s.teams[0]), 3);
+  assert.equal(s.teams[0].rows.length, 5);               // all five lines stay on the board, two of them empty
+  deq(s.teams[0].rows[3], { name: "", score: "", place: "" });
+  assert.equal(s.teams[1].rows.length, 5);               // cleared Брусья: five empty lines (trailing ones past 5 dropped)
+  assert.ok(s.teams[1].rows.every(r => !r.name && !r.score && !r.place));
 });
 
 test("a score left without a name is not shown; an old team name with no gymnasts is not a list", () => {
@@ -489,7 +493,7 @@ test("the sheet from 28.11 («Снаряд» on the right, no number yet) still 
   fill(v, 2, "Кольца", Array.from({ length: 8 }, (_, i) => ["Гимнаст " + (i + 1) + " Имя"]));
   let s = A.parseStream(v, "M", null);
   assert.equal(s.rotation, null);
-  assert.equal(s.teams[0].rows.length, 8);
+  assert.equal(named(s.teams[0]), 8);
   v[1][6] = "4";                                          // the operator types the number in that cell
   s = A.parseStream(v, "M", null);
   assert.equal(s.rotation, 4);

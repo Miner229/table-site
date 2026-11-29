@@ -327,7 +327,7 @@ body.teams .table {
   gap: 1em 1.2em; font-size: min(1.5vw, 2.7vh);
 }
 .team { display: flex; flex-direction: column; min-height: 0; border: 1px solid rgba(242,189,87,.35); border-radius: 10px; overflow: hidden; }
-.team h3 { margin: 0; padding: .15em .4em; text-align: center; font-size: calc(.95em * var(--h3k, 1)); white-space: nowrap; overflow: hidden; flex: 0 0 auto; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
+.team h3 { margin: 0; padding: .15em .4em; text-align: center; font-size: calc(1.15em * var(--h3k, 1)); white-space: nowrap; overflow: hidden; flex: 0 0 auto; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
 .trow { flex: 0 0 auto; min-height: 1.45em; display: grid; grid-template-columns: minmax(0, 1fr) 3.6em 2.8em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
 .trow > span { display: flex; align-items: center; justify-content: center; min-width: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .trow .name { justify-content: flex-start; padding: 0 .35em 0 .6em; overflow: hidden; }
@@ -896,7 +896,7 @@ function teamsHtml(blocks) {
   const num = raw => A.esc(raw);   // the score exactly as typed in the sheet
   return blocks.length ? blocks.map(b => `<section class="team"><h3>${A.esc(b.name || "—")}</h3>` +
     `<div class="trow thd"><span class="name">ФИО</span><span>Оценка</span><span>Место</span></div>` +
-    (b.rows.length ? b.rows.map(r => `<div class="trow${r.place === "1" ? " p1" : ""}">` +
+    (b.rows.length ? b.rows.map(r => !r.name ? blankRow : `<div class="trow${r.place === "1" ? " p1" : ""}">` +
       `<span class="name"><span>${fmtName(r.name)}</span></span>` +
       `<span class="score">${num(r.score)}</span><span class="pl">${A.esc(r.place)}</span></div>`).join("")
       : blankRows(b)) +
@@ -905,16 +905,16 @@ function teamsHtml(blocks) {
 }
 // an apparatus with no gymnasts yet: empty lines, nothing in them (as many as its lines in the sheet, 1–5)
 const blankLines = b => Math.max(1, Math.min(5, b.lines || 5));
-const blankRows = b => Array.from({ length: blankLines(b) },
-  () => `<div class="trow blank"><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`).join("");
+const blankRow = `<div class="trow blank"><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`;
+const blankRows = b => blankRow.repeat(blankLines(b));
 const TEAM_PER_PAGE = 2;
-// The biggest font at which these tables fit the screen (up to 4.5% of the screen height)
+// The biggest font at which these tables fit the screen (lines up to 3.4% of the screen height)
 function fitTeams(blocks, fixedCols) {
   const t = $("table");
   if (isPhone() || !blocks.length) { t.style.fontSize = ""; return null; }
   const n = blocks.length;
   const layouts = fixedCols ? [fixedCols] : n <= 3 ? [n] : n === 4 ? [2] : [3, 2];
-  const cap = Math.max(state.fs || 42, Math.floor(innerHeight * 0.045));   // 48 px on a 1080p screen
+  const cap = Math.floor(innerHeight * 0.034);   // lines: 36 px on a 1080p screen, smaller on a lower screen
   const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1 &&
     [...t.querySelectorAll(".team")].every(c => c.scrollHeight <= c.clientHeight + 1);
   let best = null;
