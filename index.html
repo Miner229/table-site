@@ -318,34 +318,29 @@ body.pointer #gear, #gear:focus { opacity: 1; }
   #gear { opacity: .8; }
   #panel { left: 10px; right: 10px; width: auto; }
 }
-/* ---------- hand-typed stream: «Ротация N» on top, one table per apparatus, as typed in the sheet ---------- */
-body.teams nav.apps, body.teams .thead, body.teams .app-head .progress { display: none; }
-body.teams main { height: calc(100% - var(--head-h)); padding-top: 6px; }
-body.teams .app-head { justify-content: center; padding-bottom: 10px; }
-body.teams .table {
-  display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); align-content: stretch; align-items: stretch; grid-auto-rows: minmax(0, 1fr);
-  gap: 1em 1.2em; font-size: min(1.5vw, 2.7vh);
+/* ---------- hand-typed stream («Воскресенье 1»): «Ротация N» on top, one table per apparatus —
+   the same rows, header and fonts as the other streams, columns ФИО · Оценка · Место ---------- */
+body.teams nav.apps, body.teams .tbl > .thead, body.teams .app-head .progress { display: none; }
+body.teams .app-head { justify-content: center; }
+body.teams .table { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: calc(var(--fs) * .6) calc(var(--fs) * 1.1); align-content: start; }
+.tblock { display: flex; flex-direction: column; min-width: 0; }
+.tblock h3 {
+  margin: 0 0 .2em; text-align: center; font-size: calc(var(--fs) * 1.05 * var(--h3k, 1)); font-weight: 900; font-style: italic;
+  letter-spacing: .04em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; overflow: hidden;
+  background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.team { display: flex; flex-direction: column; min-height: 0; border: 1px solid rgba(242,189,87,.35); border-radius: 10px; overflow: hidden; }
-.team h3 { margin: 0; padding: .15em .4em; text-align: center; font-size: calc(1.15em * var(--h3k, 1)); white-space: nowrap; overflow: hidden; flex: 0 0 auto; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
-.trow { flex: 1 0 auto; min-height: 1.45em; display: grid; grid-template-columns: minmax(0, 1fr) 3.6em 2.8em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
-.trow > span { display: flex; align-items: center; justify-content: center; min-width: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
-.trow .name { justify-content: flex-start; padding: 0 .35em 0 .6em; overflow: hidden; }
-.trow .name > span { font-size: 1em; line-height: 1.1; overflow-wrap: anywhere; }   /* a long name takes two lines, never «…» */
-.trow .name b, .trow .name i { font-style: normal; font-weight: 800; }
-.trow.thd .name > span { font-size: 1em; }
-.trow .score, .trow .pl { border-left: 1px solid rgba(255,255,255,.12); }
-.trow.thd { flex: 0 0 auto; color: var(--gold-2); }
-.trow.thd > span { font-size: .5em; letter-spacing: .04em; text-transform: uppercase; padding-top: .3em; padding-bottom: .3em; }
-.trow.p1 .name, .trow.p1 .pl { background: #f5c766; color: #1a1205; }   /* the score cell stays plain */
-body.light .team { border-color: #ddd2bb; }
-body.light .trow { background: #fff; color: #111; border-top-color: #e6dfcf; }
-body.light .trow .score, body.light .trow .pl { border-left-color: #e6dfcf; }
-body.light .trow.thd { background: #f3efe6; color: #333; }
+.tblock .thead, .tblock .row { grid-template-columns: minmax(0, 1fr) calc(var(--fs) * 4.2) calc(var(--fs) * 2.4); }
+.tblock .thead span:first-child { text-align: left; padding-left: calc(var(--fs) * .5); }
+.tblock .thead span:not(:first-child) { text-align: center; padding-left: .3em; padding-right: .3em; }
+.tblock .row { min-height: 1.5em; border-left: 1px solid rgba(242,189,87,.2); border-right: 1px solid rgba(242,189,87,.2); }
+/* one line per gymnast, like the other streams; a name too long for the cell is made smaller (only that name) */
+.tblock .row .place { border-left: 1px solid rgba(255,255,255,.1); }
+.tblock .row .place:empty { background: transparent; }
+body.light .tblock .row .place { border-left-color: #e6dfcf; }
+body.light .tblock .row .place:empty { background: transparent; }
 @media (max-width: 899px) {
-  body.teams main { height: auto; }
-  body.teams .table { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; gap: 14px; font-size: 15px; overflow: visible; }
-  .trow { flex: 0 0 auto; min-height: 2.4em; }
+  body.teams .table { grid-template-columns: minmax(0, 1fr); gap: 18px; overflow: visible; }
+  .tblock .thead, .tblock .row { grid-template-columns: minmax(0, 1fr) calc(var(--fs) * 4) calc(var(--fs) * 2.6); }
 }
 /* ---------- light theme (default): white background, black text ---------- */
 body.light { --bg: #ffffff; --text: #111111; --muted: #6f6758; background: #fff; color: #111; }
@@ -758,7 +753,7 @@ function render(advanced) {
   applyTheme();
   const teams = stream.format === "teams";
   document.body.classList.toggle("teams", teams);
-  if (teams) { document.documentElement.style.setProperty("--fs", ""); fitSig = ""; }
+  if (teams) fitSig = "";   // renderTeams sets --fs itself
   else { $("table").style.fontSize = ""; fitFont(); }
   $("demoBadge").hidden = true;
   $("demoBar").hidden = true;   // no demo controls on the board
@@ -863,7 +858,8 @@ function renderTeams() {
   const t = $("table");
   $("pageInfo").textContent = steps.length ? `${stepIdx + 1} / ${steps.length}` : "";
   // One size for all pages, worked out from the layout only (apparatus and number of lines), not from what
-  // is typed: entering names and scores never changes the look — like the other streams.
+  // is typed: entering names and scores never changes the look — like the other streams. Same size as the
+  // other streams (42 px) unless that does not fit the screen.
   const sig = `${innerWidth}x${innerHeight}|${state.fs}|${steps.length}|` + JSON.stringify(all.map(b => [b.name, b.rows.length]));
   const empty = blocks => blocks.map(b => ({ name: b.name, rows: b.rows.map(() => ({ name: "", score: "", place: "" })) }));
   if (sig !== teamFit.sig) {
@@ -877,10 +873,10 @@ function renderTeams() {
     });
     // every apparatus name on one line: all titles get the same size, small enough for the longest one
     if (isFinite(teamFit.fs)) {
-      t.style.fontSize = teamFit.fs + "px"; t.style.setProperty("--cols", teamFit.cols);
+      setTeamFs(teamFit.fs); t.style.setProperty("--cols", teamFit.cols);
       pages.forEach(i => {
         t.innerHTML = teamsHtml(empty(pageOf(i)));
-        t.querySelectorAll(".team h3").forEach(h => {
+        t.querySelectorAll(".tblock h3").forEach(h => {
           if (h.scrollWidth > h.clientWidth) teamFit.h3k = Math.min(teamFit.h3k, (h.clientWidth - 4) / h.scrollWidth);
         });
       });
@@ -888,52 +884,57 @@ function renderTeams() {
   }
   const blocks = pageOf(stepIdx);
   t.innerHTML = teamsHtml(blocks);
-  if (isPhone() || !blocks.length) t.style.fontSize = "";
-  else { t.style.fontSize = teamFit.fs + "px"; t.style.setProperty("--cols", teamFit.cols); }
+  if (isPhone() || !blocks.length) setTeamFs(null);
+  else { setTeamFs(teamFit.fs); t.style.setProperty("--cols", teamFit.cols); }
   t.style.setProperty("--h3k", isPhone() ? 1 : teamFit.h3k || 1);
-  // only if very long names really don't fit any more: a little smaller, and it stays so
-  if (!isPhone() && blocks.length) {
-    const over = () => [...t.querySelectorAll(".team")].some(c => c.scrollHeight > c.clientHeight + 1) || t.scrollHeight > t.clientHeight + 1;
-    while (teamFit.fs > 12 && over()) t.style.fontSize = --teamFit.fs + "px";
-  }
+  // a name longer than its cell: only that name gets smaller (rows and the rest of the board stay the same)
+  t.querySelectorAll(".tblock .row .name > span").forEach(sp => {
+    if (sp.scrollWidth > sp.clientWidth + 1) sp.style.fontSize = Math.max(0.55, (sp.clientWidth - 2) / sp.scrollWidth) + "em";
+  });
   lastKey = current.tab + "|teams";
+}
+// the board's own font size (--fs, as in the other streams); null = the default for the screen
+function setTeamFs(fs) {
+  const root = document.documentElement.style;
+  root.setProperty("--fs", fs ? fs + "px" : "");
+  root.setProperty("--row-h", "");
+  $("table").style.fontSize = "";
 }
 let teamFit = { sig: "" };
 function teamsHtml(blocks) {
   const num = raw => A.esc(raw);   // the score exactly as typed in the sheet
-  return blocks.length ? blocks.map(b => `<section class="team"><h3>${A.esc(b.name || "—")}</h3>` +
-    `<div class="trow thd"><span class="name">ФИО</span><span>Оценка</span><span>Место</span></div>` +
-    (b.rows.length ? b.rows.map(r => !r.name ? blankRow : `<div class="trow${r.place === "1" ? " p1" : ""}">` +
+  return blocks.length ? blocks.map(b => `<section class="tblock"><h3>${A.esc(b.name || "—")}</h3>` +
+    `<div class="thead"><span>ФИО</span><span>Оценка</span><span>Место</span></div>` +
+    (b.rows.length ? b.rows.map(r => !r.name ? blankRow : `<div class="row${r.place === "1" ? " p1" : ""}">` +
       `<span class="name"><span>${fmtName(r.name)}</span></span>` +
-      `<span class="score">${num(r.score)}</span><span class="pl">${A.esc(r.place)}</span></div>`).join("")
+      `<span class="score">${num(r.score)}</span><span class="place">${A.esc(r.place)}</span></div>`).join("")
       : blankRows(b)) +
     `</section>`).join("")
     : `<div class="empty-msg"><b>Списки ещё не внесены</b></div>`;
 }
 // an apparatus with no gymnasts yet: empty lines, nothing in them (as many as its lines in the sheet, 1–5)
 const blankLines = b => Math.max(1, Math.min(5, b.lines || 5));
-const blankRow = `<div class="trow blank"><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`;
+const blankRow = `<div class="row blank"><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="place"></span></div>`;
 const blankRows = b => blankRow.repeat(blankLines(b));
 const TEAM_PER_PAGE = 2;
-// The biggest font at which these tables fit the screen (lines up to 3.4% of the screen height)
+// The biggest size (up to the other streams' 42 px) at which these tables fit the screen
 function fitTeams(blocks, fixedCols) {
   const t = $("table");
-  if (isPhone() || !blocks.length) { t.style.fontSize = ""; return null; }
+  if (isPhone() || !blocks.length) { setTeamFs(null); return null; }
   const n = blocks.length;
   const layouts = fixedCols ? [fixedCols] : n <= 3 ? [n] : n === 4 ? [2] : [3, 2];
-  const cap = Math.floor(innerHeight * 0.034);   // lines: 36 px on a 1080p screen, smaller on a lower screen
-  const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1 &&
-    [...t.querySelectorAll(".team")].every(c => c.scrollHeight <= c.clientHeight + 1);
+  const cap = Math.max(14, state.fs || 42);
+  const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1;
   let best = null;
   for (const cols of layouts) {
     t.style.setProperty("--cols", cols);
     let fs = cap;
-    t.style.fontSize = fs + "px";
-    while (fs > 12 && !fits()) t.style.fontSize = (fs -= 1) + "px";
+    setTeamFs(fs);
+    while (fs > 12 && !fits()) setTeamFs(--fs);
     if (!best || fs > best.fs) best = { cols, fs };
   }
   t.style.setProperty("--cols", best.cols);
-  t.style.fontSize = best.fs + "px";
+  setTeamFs(best.fs);
   return best;
 }
 
