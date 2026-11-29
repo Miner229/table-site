@@ -469,6 +469,7 @@ test("rotation 1 → 2: five on vault become three; nothing from rotation 1 stay
   assert.equal(s.rotation, 2);
   deq(show(s), ["Прыжок: Новиков Ян 9,2, Белов Лев, Зайцев Ким", "Брусья: "]);   // Брусья: cleared, nothing under it
   assert.equal(s.teams[0].rows.length, 3);
+  assert.equal(s.teams[1].lines, 25);                    // empty Брусья: drawn as blank lines (the board caps at 5)
 });
 
 test("a score left without a name is not shown; an old team name with no gymnasts is not a list", () => {

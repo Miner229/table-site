@@ -327,7 +327,6 @@ body.teams .table {
   gap: 1em 1.2em; font-size: min(1.5vw, 2.7vh);
 }
 .team { display: flex; flex-direction: column; min-height: 0; border: 1px solid rgba(242,189,87,.35); border-radius: 10px; overflow: hidden; }
-.team .none { padding: .7em; text-align: center; font-size: .6em; color: var(--muted); }
 .team h3 { margin: 0; padding: .25em .6em; text-align: center; font-size: 1.1em; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
 .trow { flex: 0 0 auto; min-height: 2.1em; display: grid; grid-template-columns: 1.8em minmax(0, 1fr) 3.9em 2.4em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
 .trow > span { display: flex; align-items: center; justify-content: center; min-width: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -864,22 +863,28 @@ function renderTeams() {
     (b.rows.length ? b.rows.map((r, i) => `<div class="trow${r.place === "1" ? " p1" : ""}"><span class="n">${i + 1}</span>` +
       `<span class="name"><span>${fmtName(r.name)}</span></span>` +
       `<span class="score">${num(r.score)}</span><span class="pl">${A.esc(r.place)}</span></div>`).join("")
-      : `<div class="none">Список ещё не внесён</div>`) +
+      : blankRows(b)) +
     `</section>`).join("")
     : `<div class="empty-msg"><b>Списки ещё не внесены</b></div>`;
   fitTeams(blocks, cols);
   lastKey = current.tab + "|teams";
 }
+// an apparatus with no gymnasts yet: empty lines, nothing in them (as many as its lines in the sheet, 1–5)
+const blankLines = b => Math.max(1, Math.min(5, b.lines || 5));
+const blankRows = b => Array.from({ length: blankLines(b) },
+  () => `<div class="trow blank"><span class="n"></span><span class="name"><span>&nbsp;</span></span><span class="score"></span><span class="pl"></span></div>`).join("");
 // Font size so that the tallest line of tables fits the screen (fewer gymnasts → bigger letters)
 function fitTeams(blocks, cols) {
   const t = $("table");
   if (isPhone() || !blocks.length) { t.style.fontSize = ""; return; }
   let lines = 0;
   for (let i = 0; i < blocks.length; i += cols)
-    lines += 2.6 + Math.max(...blocks.slice(i, i + cols).map(b => Math.max(1, b.rows.length))) * 2.1 + 1;   // h3 + head + rows + gap
+    lines += 2.6 + Math.max(...blocks.slice(i, i + cols).map(b => b.rows.length || blankLines(b))) * 2.1 + 1;   // h3 + head + rows + gap
   const h = t.clientHeight || (innerHeight * 0.75), w = t.clientWidth || innerWidth;
-  const fs = Math.min(h / lines, w / cols / 21, innerHeight * 0.055);
-  t.style.fontSize = Math.max(12, Math.floor(fs)) + "px";
+  let fs = Math.max(12, Math.floor(Math.min(h / lines, w / cols / 21, innerHeight * 0.055)));
+  t.style.fontSize = fs + "px";
+  // the estimate is rough: shrink until the tables really fit
+  for (let i = 0; i < 30 && fs > 12 && t.scrollHeight > t.clientHeight + 1; i++) t.style.fontSize = (fs = Math.floor(fs * 0.95)) + "px";
 }
 
 // Big "РОТАЦИЯ N" screen when the groups move to the next apparatus

@@ -281,10 +281,11 @@ function parseTeams(values, gender) {
   let cur = null;
   body.forEach(r => {
     const title = c.block >= 0 && c.block !== rc ? cell(r, c.block) : "";
-    if (title) { cur = { name: title, rows: [] }; blocks.push(cur); }
+    if (title) { cur = { name: title, rows: [], lines: 0 }; blocks.push(cur); }
+    if (cur) cur.lines++;                // sheet lines of this list (an empty list is drawn with as many blank lines, up to 5)
     const name = cell(r, c.name);
     if (!name) return;
-    if (!cur) { cur = { name: "", rows: [] }; blocks.push(cur); }
+    if (!cur) { cur = { name: "", rows: [], lines: 1 }; blocks.push(cur); }
     cur.rows.push({ name, score: cell(r, c.score), place: cell(r, c.place) });
   });
   // a heading with no gymnasts is shown only if it is an apparatus name (an old team name left in the
