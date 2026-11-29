@@ -323,11 +323,11 @@ body.teams nav.apps, body.teams .thead, body.teams .app-head .progress { display
 body.teams main { height: calc(100% - var(--head-h)); padding-top: 6px; }
 body.teams .app-head { justify-content: center; padding-bottom: 10px; }
 body.teams .table {
-  display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); align-content: start; align-items: start;
+  display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); align-content: start; align-items: stretch;
   gap: 1em 1.2em; font-size: min(1.5vw, 2.7vh);
 }
 .team { display: flex; flex-direction: column; min-height: 0; border: 1px solid rgba(242,189,87,.35); border-radius: 10px; overflow: hidden; }
-.team h3 { margin: 0; padding: .15em .6em; text-align: center; font-size: .95em; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
+.team h3 { margin: 0; padding: .15em .4em; text-align: center; font-size: calc(.95em * var(--h3k, 1)); white-space: nowrap; overflow: hidden; flex: 0 0 auto; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; background: var(--gold-grad); color: #1a1205; }
 .trow { flex: 0 0 auto; min-height: 1.45em; display: grid; grid-template-columns: minmax(0, 1fr) 3.6em 2.8em; align-items: stretch; background: #0e0c09; color: #fff; border-top: 1px solid rgba(255,255,255,.1); }
 .trow > span { display: flex; align-items: center; justify-content: center; min-width: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .trow .name { justify-content: flex-start; padding: 0 .35em 0 .6em; overflow: hidden; }
@@ -865,17 +865,30 @@ function renderTeams() {
   // one font size for all pages (the one that fits the fullest page), so the letters don't jump
   const sig = `${innerWidth}x${innerHeight}|${state.fs}|${steps.length}|` + JSON.stringify(all);
   if (sig !== teamFit.sig) {
-    teamFit = { sig, fs: Infinity, cols: 1 };
-    (steps.length ? steps : [0]).forEach(i => {
+    teamFit = { sig, fs: Infinity, cols: 1, h3k: 1 };
+    t.style.setProperty("--h3k", 1);
+    const pages = steps.length ? steps : [0];
+    pages.forEach(i => {
       t.innerHTML = teamsHtml(pageOf(i));
       const f = fitTeams(pageOf(i), steps.length ? TEAM_PER_PAGE : 0);
-      if (f && f.fs < teamFit.fs) teamFit = { sig, fs: f.fs, cols: f.cols };
+      if (f && f.fs < teamFit.fs) Object.assign(teamFit, { fs: f.fs, cols: f.cols });
     });
+    // every apparatus name on one line: all titles get the same size, small enough for the longest one
+    if (isFinite(teamFit.fs)) {
+      t.style.fontSize = teamFit.fs + "px"; t.style.setProperty("--cols", teamFit.cols);
+      pages.forEach(i => {
+        t.innerHTML = teamsHtml(pageOf(i));
+        t.querySelectorAll(".team h3").forEach(h => {
+          if (h.scrollWidth > h.clientWidth) teamFit.h3k = Math.min(teamFit.h3k, (h.clientWidth - 4) / h.scrollWidth);
+        });
+      });
+    }
   }
   const blocks = pageOf(stepIdx);
   t.innerHTML = teamsHtml(blocks);
   if (isPhone() || !blocks.length) t.style.fontSize = "";
   else { t.style.fontSize = teamFit.fs + "px"; t.style.setProperty("--cols", teamFit.cols); }
+  t.style.setProperty("--h3k", isPhone() ? 1 : teamFit.h3k || 1);
   lastKey = current.tab + "|teams";
 }
 let teamFit = { sig: "" };
@@ -902,7 +915,8 @@ function fitTeams(blocks, fixedCols) {
   const n = blocks.length;
   const layouts = fixedCols ? [fixedCols] : n <= 3 ? [n] : n === 4 ? [2] : [3, 2];
   const cap = Math.max(state.fs || 42, Math.floor(innerHeight * 0.045));   // 48 px on a 1080p screen
-  const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1;
+  const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1 &&
+    [...t.querySelectorAll(".team")].every(c => c.scrollHeight <= c.clientHeight + 1);
   let best = null;
   for (const cols of layouts) {
     t.style.setProperty("--cols", cols);
